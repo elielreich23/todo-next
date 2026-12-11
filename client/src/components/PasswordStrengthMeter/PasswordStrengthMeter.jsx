@@ -11,9 +11,11 @@ import styles from './PasswordStrengthMeter.module.scss';
  * Displays real-time password strength feedback with visual indicators.
  * Uses zxcvbn algorithm via backend API for accurate strength assessment.
  */
+const EMPTY_INPUTS = [];
+
 const PasswordStrengthMeter = memo(function PasswordStrengthMeter({
   password,
-  userInputs = [],
+  userInputs = EMPTY_INPUTS,
   onStrengthChange,
   showFeedback = true,
   minScore = 2
@@ -134,16 +136,16 @@ const PasswordStrengthMeter = memo(function PasswordStrengthMeter({
 
   // Track last checked password to avoid duplicate API calls
   const lastCheckedPasswordRef = useRef('');
+  const latestPasswordRef = useRef(password);
   const timeoutRef = useRef(null);
+  latestPasswordRef.current = password;
 
-  // Debounced strength check - only check after user stops typing for 2 seconds
+  // Debounced strength check shortly after user pauses typing
   const debouncedCheck = useCallback((pwd) => {
-    // Clear any existing timeout
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
     }
 
-    // If password is empty, reset immediately without API call
     if (!pwd || pwd.length === 0) {
       setStrength({
         score: 0,
@@ -158,20 +160,17 @@ const PasswordStrengthMeter = memo(function PasswordStrengthMeter({
       return;
     }
 
-    // If we already checked this exact password, don't check again
     if (pwd === lastCheckedPasswordRef.current) {
       return;
     }
 
-    // Wait 2 seconds after user stops typing before checking
     timeoutRef.current = setTimeout(() => {
-      // Verify password hasn't changed during the delay
-      if (pwd === password) {
+      if (pwd === latestPasswordRef.current) {
         checkPasswordStrength(pwd);
         lastCheckedPasswordRef.current = pwd;
       }
-    }, 2000); // 2 second delay - only check when user finishes typing
-  }, [checkPasswordStrength, password, onStrengthChange]);
+    }, 400);
+  }, [checkPasswordStrength, onStrengthChange]);
 
   // Check strength when password changes (with 2 second debounce)
   useEffect(() => {
@@ -240,9 +239,11 @@ const PasswordStrengthMeter = memo(function PasswordStrengthMeter({
               className={`${styles.segment} ${
                 index < config.segments ? styles.filled : ''
               }`}
-              style={{
-                backgroundColor: index < config.segments ? config.color : '#e5e7eb'
-              }}
+              style={
+                index < config.segments
+                  ? { backgroundColor: config.color }
+                  : undefined
+              }
             />
           ))}
         </div>

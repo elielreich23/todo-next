@@ -28,6 +28,15 @@ class PasswordResetThrottle(AnonRateThrottle):
     rate = "3/minute"
 
 
+class PasswordStrengthThrottle(AnonRateThrottle):
+    """Lenient limit for live password-strength checks while typing."""
+
+    def get_rate(self):
+        if getattr(settings, "DEBUG", False):
+            return "60/minute"
+        return "30/minute"
+
+
 class ContactThrottle(AnonRateThrottle):
     """Rate limit for public landing-page contact submissions"""
 

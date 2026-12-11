@@ -84,7 +84,7 @@ class PasswordResetSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if attrs["password"] != attrs["password_confirm"]:
-            raise serializers.ValidationError("Passwords don't match")
+            raise serializers.ValidationError({"password_confirm": "Passwords don't match"})
         return attrs
 
 

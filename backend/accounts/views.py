@@ -1,6 +1,8 @@
 import logging
+from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password as django_validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.mail import get_connection, send_mail
@@ -34,7 +36,8 @@ from .serializers import (
     UserSessionSerializer,
 )
 from .session_utils import create_user_session, revoke_all_sessions, revoke_user_session
-from .throttles import ContactThrottle, PasswordResetThrottle, SigninThrottle, SignupThrottle
+from .throttles import ContactThrottle, PasswordResetThrottle, PasswordStrengthThrottle, SigninThrottle, SignupThrottle
+from .validators import ZxcvbnPasswordValidator, get_password_strength
 
 logger = logging.getLogger(__name__)
 
@@ -517,31 +520,27 @@ def request_password_reset(request):
     token = default_token_generator.make_token(user)
     uid = urlsafe_base64_encode(force_bytes(user.pk))
 
-    # Build reset URL - frontend URL with token and uid
-    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
-    reset_url = f"{frontend_url}/auth/forgetPwd_1?token={token}&uid={uid}"
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000").rstrip("/")
+    reset_url = f"{frontend_url}/auth/forgetPwd_1?{urlencode({'token': token, 'uid': uid})}"
 
-    # Send email (if email backend is configured)
     try:
-        subject = "Password Reset Request"
+        subject = "Reset your Taskero password"
         message = f"""
-Hello {user.full_name},
+Hello {user.full_name or user.username},
 
-You requested to reset your password. Please click the link below to reset your password:
+You requested to reset your Taskero password. Open this link to choose a new one:
 
 {reset_url}
 
-This link will expire in 24 hours.
-
-If you didn't request this, please ignore this email.
+This link expires in 24 hours. If you did not request a reset, you can ignore this email.
 
 Best regards,
-Tasker Team
+The Taskero team
 """
         send_mail(
             subject,
             message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@tasker.com"),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@taskero.com"),
             recipient_list=[email],
             fail_silently=False,
         )
@@ -586,11 +585,42 @@ def reset_password(request):
     if not default_token_generator.check_token(user, token):
         return Response({"success": False, "message": "Invalid or expired reset token"}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Set new password
+    try:
+        django_validate_password(password, user)
+        ZxcvbnPasswordValidator(min_score=2).validate(password, user)
+    except ValidationError as exc:
+        messages = list(getattr(exc, "messages", [str(exc)]))
+        return Response(
+            {"success": False, "message": messages[0] if messages else "Password is too weak.", "errors": {"password": messages}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     user.set_password(password)
     user.save()
+    revoke_all_sessions(user)
 
     return Response({"success": True, "message": "Password has been reset successfully"}, status=status.HTTP_200_OK)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([PasswordStrengthThrottle])
+def check_password_strength(request):
+    """Return zxcvbn strength details for signup and password-reset forms."""
+    password = request.data.get("password") or ""
+    user_inputs = request.data.get("user_inputs") or []
+
+    if not isinstance(password, str) or not password:
+        return Response(
+            {"success": False, "message": "Password is required"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not isinstance(user_inputs, list):
+        user_inputs = []
+
+    safe_inputs = [str(item) for item in user_inputs if item][:20]
+    return Response({"success": True, "strength": get_password_strength(password, safe_inputs)})
 
 
 @api_view(["POST"])

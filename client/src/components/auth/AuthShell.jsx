@@ -4,7 +4,7 @@ import Link from "next/link";
 import styles from "../../app/auth/auth.module.css";
 
 /**
- * Shared two-column auth layout (matches sign-in page).
+ * Shared two-column auth layout matching sign-in and sign-up pages.
  */
 export default function AuthShell({
   headline,
@@ -20,7 +20,9 @@ export default function AuthShell({
   return (
     <div className={styles.container}>
       <div className={styles.left}>
-        <div className={styles.logo}>taskers</div>
+        <Link href="/" className={styles.logo}>
+          taskero
+        </Link>
         <h1 className={styles.welcomeMessage}>{headline}</h1>
         {paragraph && (
           <p className={styles.paragraph}>
@@ -32,10 +34,10 @@ export default function AuthShell({
             )}
           </p>
         )}
-        <div className={styles.circle1} aria-hidden />
-        <div className={styles.circle2} aria-hidden />
-        <div className={styles.circle3} aria-hidden />
-        <div className={styles.circle4} aria-hidden />
+        <div className={styles.circle1} aria-hidden="true" />
+        <div className={styles.circle2} aria-hidden="true" />
+        <div className={styles.circle3} aria-hidden="true" />
+        <div className={styles.circle4} aria-hidden="true" />
         {showTerms && (
           <div className={styles.terms}>
             <p>By using Taskero you agree to our</p>
@@ -46,13 +48,13 @@ export default function AuthShell({
         )}
       </div>
 
-      <div className={styles.right}>
+      <main className={styles.right}>
         <div className={styles.formContainer}>
           {formTitle && <h2 className={styles.formTitle}>{formTitle}</h2>}
           {formSubtitle && <p className={styles.formSubtitle}>{formSubtitle}</p>}
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }
