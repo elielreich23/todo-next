@@ -1,5 +1,4 @@
 /* Dashboard Styles */
-@import url('../../../styles/globals.css');
 
 .dashboard {
   display: flex;
@@ -7,13 +6,35 @@
   font-family: 'Inter', sans-serif;
 
   &.light-mode {
-    background: #f8f9fa;
-    color: #333;
+    --dash-bg: #f8f9fa;
+    --dash-surface: #ffffff;
+    --dash-surface-elevated: #ffffff;
+    --dash-surface-muted: #f3f4f6;
+    --dash-surface-hover: #f8f9fa;
+    --dash-border: #e9ecef;
+    --dash-border-strong: #d1d5db;
+    --dash-text: #111827;
+    --dash-text-secondary: #374151;
+    --dash-text-muted: #6b7280;
+    --dash-accent: #007bff;
+    background: var(--dash-bg);
+    color: var(--dash-text);
   }
 
   &.dark-mode {
-    background: #1a1a1a;
-    color: #ffffff;
+    --dash-bg: #1a1f27;
+    --dash-surface: #141922;
+    --dash-surface-elevated: #0f141c;
+    --dash-surface-muted: #1f2937;
+    --dash-surface-hover: #374151;
+    --dash-border: #2a2f36;
+    --dash-border-strong: #374151;
+    --dash-text: #e5e7eb;
+    --dash-text-secondary: #cbd5e1;
+    --dash-text-muted: #9aa4b2;
+    --dash-accent: #60a5fa;
+    background: var(--dash-bg);
+    color: var(--dash-text);
   }
 }
 
@@ -49,6 +70,10 @@
     .logo {
       display: flex;
       justify-content: center;
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: transparent;
       margin-bottom: 2rem;
       cursor: pointer;
       transition: all 0.3s ease;
@@ -283,18 +308,37 @@
             font-weight: 500;
           }
 
-          .delete-btn {
+          .delete-btn,
+          .project-edit-btn {
             opacity: 0;
-            margin-left: 8px;
+            margin-left: 6px;
             border: none;
             background: transparent;
-            color: #a0aec0;
+            color: #6b7280;
             cursor: pointer;
-            padding: 2px;
+            padding: 4px;
             border-radius: 4px;
             transition: opacity .15s ease, color .15s ease, background .15s ease;
 
-            &:hover { color: #e53e3e; background: rgba(229,62,62,.08); }
+            &:hover { color: #111827; background: rgba(0, 0, 0, .06); }
+          }
+
+          .delete-btn:hover { color: #e53e3e; background: rgba(229,62,62,.08); }
+
+          &:hover .delete-btn,
+          &:hover .project-edit-btn,
+          &:focus-within .delete-btn,
+          &:focus-within .project-edit-btn {
+            opacity: 1;
+          }
+
+          @media (pointer: coarse) {
+            .delete-btn,
+            .project-edit-btn {
+              opacity: 1;
+              min-width: 36px;
+              min-height: 36px;
+            }
           }
 
           &.active .delete-btn,
@@ -447,12 +491,6 @@
 }
 
 /* Double-click animation keyframes */
-@keyframes doubleClickPulse {
-  0% { transform: scale(1); background: #f7fafc; }
-  50% { transform: scale(1.02); background: #e2e8f0; }
-  100% { transform: scale(1); background: #f7fafc; }
-}
-
 /* Responsive Design */
 @media (max-width: 1024px) {
   .white-sidebar { width: 250px; }
@@ -460,6 +498,27 @@
 
 @media (max-width: 768px) {
   .dark-sidebar { width: 60px; }
-  .white-sidebar { width: 100%; left: 60px; }
+  .white-sidebar { width: calc(100% - 60px); left: 60px; touch-action: pan-y; }
   .main-content { margin-left: 60px; }
+}
+
+.white-sidebar .project-select-btn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .dark-sidebar .nav-item,
+  .white-sidebar .add-btn,
+  .white-sidebar .collapse-btn,
+  .white-sidebar .expand-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

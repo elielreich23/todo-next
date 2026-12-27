@@ -10,7 +10,8 @@
 .taskDrawer {
   width: min(480px, 100vw);
   height: 100%;
-  background: #fff;
+  background: var(--dash-surface, #fff);
+  color: var(--dash-text, #111827);
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.12);
   display: flex;
   flex-direction: column;
@@ -28,7 +29,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 20px 24px 16px;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--dash-border, #e9ecef);
 }
 
 .drawerTitleBlock {
@@ -40,7 +41,7 @@
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: var(--dash-text, #111827);
   line-height: 1.3;
 }
 
@@ -61,9 +62,9 @@
   letter-spacing: 0.4px;
 }
 
-.statusTodo { background: #fee2e2; color: #dc2626; }
-.statusInProgress { background: #fef3c7; color: #d97706; }
-.statusDone { background: #d1fae5; color: #059669; }
+.statusTodo { background: #fee2e2; color: #b91c1c; }
+.statusInProgress { background: #fef3c7; color: #92400e; }
+.statusDone { background: #d1fae5; color: #065f46; }
 
 .priorityHigh { background: #fee2e2; color: #b91c1c; }
 .priorityMedium { background: #fef3c7; color: #b45309; }
@@ -77,19 +78,19 @@
 
 .editBtn,
 .closeBtn {
-  border: 1px solid #e5e7eb;
-  background: #fff;
+  border: 1px solid var(--dash-border-strong, #e5e7eb);
+  background: var(--dash-surface-elevated, #fff);
   border-radius: 8px;
   padding: 8px 12px;
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--dash-text-secondary, #374151);
 }
 
 .editBtn:hover,
 .closeBtn:hover {
-  background: #f9fafb;
+  background: var(--dash-surface-hover, #f9fafb);
 }
 
 .closeBtn {
@@ -100,7 +101,7 @@
 
 .tabBar {
   display: flex;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--dash-border, #e9ecef);
   padding: 0 16px;
   gap: 4px;
 }
@@ -112,18 +113,18 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--dash-text-muted, #6b7280);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
 
 .tab:hover {
-  color: #111827;
+  color: var(--dash-text, #111827);
 }
 
 .tabActive {
-  color: #111827;
-  border-bottom-color: #111827;
+  color: var(--dash-text, #111827);
+  border-bottom-color: var(--dash-text, #111827);
 }
 
 .drawerBody {
@@ -142,13 +143,13 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #6b7280;
+  color: var(--dash-text-muted, #6b7280);
 }
 
 .sectionContent {
   margin: 0;
   font-size: 14px;
-  color: #374151;
+  color: var(--dash-text-secondary, #374151);
   line-height: 1.5;
 }
 
@@ -163,10 +164,10 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px 4px 4px;
-  background: #f3f4f6;
+  background: var(--dash-surface-muted, #f3f4f6);
   border-radius: 999px;
   font-size: 13px;
-  color: #374151;
+  color: var(--dash-text-secondary, #374151);
 }
 
 .assigneeAvatar {
@@ -192,7 +193,7 @@
   font-weight: 600;
 }
 
-.dueNormal { background: #f3f4f6; color: #4b5563; }
+.dueNormal { background: var(--dash-surface-muted, #f3f4f6); color: var(--dash-text-secondary, #4b5563); }
 .dueSoon { background: #fef3c7; color: #b45309; }
 .dueToday { background: #ffedd5; color: #c2410c; }
 .dueOverdue { background: #fee2e2; color: #b91c1c; }
@@ -204,7 +205,7 @@
 .progressBar {
   width: 100%;
   height: 6px;
-  background: #e5e7eb;
+  background: var(--dash-border, #e5e7eb);
   border-radius: 3px;
   overflow: hidden;
   margin: 8px 0 4px;
@@ -218,7 +219,7 @@
 
 .progressLabel {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--dash-text-muted, #6b7280);
 }
 
 .attachmentsList,
@@ -233,29 +234,29 @@
 .commentItem,
 .activityItem {
   padding: 12px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background: var(--dash-surface-elevated, #f9fafb);
+  border: 1px solid var(--dash-border, #e5e7eb);
   border-radius: 8px;
 }
 
 .attachmentName {
   font-weight: 600;
   font-size: 14px;
-  color: #111827;
+  color: var(--dash-text, #111827);
 }
 
 .attachmentMeta,
 .commentMeta,
 .activityMeta {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--dash-text-muted, #6b7280);
   margin-top: 4px;
 }
 
 .commentText {
   margin-top: 6px;
   font-size: 14px;
-  color: #374151;
+  color: var(--dash-text-secondary, #374151);
 }
 
 .commentInputGroup {
@@ -266,7 +267,9 @@
 }
 
 .commentTextarea {
-  border: 1px solid #d1d5db;
+  background: var(--dash-surface-elevated, #fff);
+  color: var(--dash-text, #111827);
+  border: 1px solid var(--dash-border-strong, #d1d5db);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 14px;
@@ -285,6 +288,11 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+:global(.dashboard.dark-mode) .addCommentBtn {
+  background: var(--dash-accent, #60a5fa);
+  color: #0f141c;
 }
 
 .addCommentBtn:disabled {
@@ -323,13 +331,13 @@
 
 .activityText {
   font-size: 14px;
-  color: #374151;
+  color: var(--dash-text-secondary, #374151);
 }
 
 .emptyState {
   text-align: center;
   padding: 32px 16px;
-  color: #9ca3af;
+  color: var(--dash-text-muted, #9ca3af);
   font-size: 14px;
 }
 
@@ -342,6 +350,10 @@
   justify-content: center;
   z-index: 10;
   border-radius: inherit;
+}
+
+:global(.dashboard.dark-mode) .pendingOverlay {
+  background: rgba(15, 20, 28, 0.78);
 }
 
 .spinner {

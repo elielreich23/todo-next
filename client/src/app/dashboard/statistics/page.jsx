@@ -17,6 +17,8 @@ export default function StatisticsPage() {
   const router = useRouter();
 
   // Load statistics after auth resolves; unauthenticated users are sent back to sign in.
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     // Wait for user context to finish loading
     if (userLoading) {
@@ -58,7 +60,7 @@ export default function StatisticsPage() {
     };
 
     loadStatistics();
-  }, [user, userLoading, router]);
+  }, [user, userLoading, router, reloadKey]);
 
   // Utility kept local for future file/storage stats cards.
   const formatFileSize = (bytes) => {
@@ -79,6 +81,24 @@ export default function StatisticsPage() {
         <div className={styles.header}>
           <h1>Statistics</h1>
           <p>{error || 'No statistics available'}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setReloadKey((prev) => prev + 1);
+            }}
+            style={{
+              marginTop: '0.75rem',
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              border: '1px solid #d1d5db',
+              background: '#ffffff',
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
+          >
+            Retry
+          </button>
         </div>
       </div>
     );

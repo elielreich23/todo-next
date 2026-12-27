@@ -1,7 +1,15 @@
 "use client";
 
-import React, { memo } from 'react';
+import React, { memo, useCallback, useEffect, useRef } from 'react';
+import { useSwipe } from '../../hooks/useTouchGestures';
 import styles from './TaskCard.module.css';
+
+const STATUS_ORDER = ['todo', 'in-progress', 'done'];
+const STATUS_LABELS = {
+  todo: 'To Do',
+  'in-progress': 'In Progress',
+  done: 'Done',
+};
 
 function getInitials(name) {
   if (!name) return '?';
@@ -55,6 +63,7 @@ const TaskCard = memo(function TaskCard({
   onViewDetails,
   onDelete,
   onMoveToProject,
+  onMoveStatus,
   projects = [],
   showStatus = true,
   showDropdown = true,
@@ -72,6 +81,29 @@ const TaskCard = memo(function TaskCard({
   const contributors = task.contributors || [];
   const visibleContributors = contributors.slice(0, 3);
   const overflowCount = contributors.length - 3;
+  const menuBtnRef = useRef(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (openDropdown) {
+      menuRef.current?.querySelector('[role="menuitem"]')?.focus();
+    }
+  }, [openDropdown]);
+
+  const stepStatus = useCallback(
+    (direction) => {
+      if (!onMoveStatus || isPending) return;
+      const idx = STATUS_ORDER.indexOf(task.status || 'todo');
+      const next = STATUS_ORDER[idx + direction];
+      if (next) onMoveStatus(task.id, next);
+    },
+    [onMoveStatus, isPending, task.id, task.status]
+  );
+
+  const swipeHandlers = useSwipe({
+    onSwipeRight: onMoveStatus ? () => stepStatus(1) : undefined,
+    onSwipeLeft: onMoveStatus ? () => stepStatus(-1) : undefined,
+  });
 
   const handleCardClick = (e) => {
     if (e.target.closest('[data-interactive]')) return;
@@ -79,19 +111,22 @@ const TaskCard = memo(function TaskCard({
   };
 
   return (
-    <div
+    <article
       className={`${styles.taskCard} ${isPending ? styles.pending : ''} ${className}`}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={handleCardClick}
+      onTouchStart={onMoveStatus ? swipeHandlers.onTouchStart : undefined}
+      onTouchEnd={onMoveStatus ? swipeHandlers.onTouchEnd : undefined}
       style={{ cursor: onOpen || onEdit ? 'pointer' : 'default' }}
       data-task-id={task.id}
       data-task-status={task.status}
+      aria-busy={isPending || undefined}
     >
       {isPending && (
-        <div className={styles.pendingOverlay} aria-hidden="true">
-          <span className={styles.spinner} />
+        <div className={styles.pendingOverlay} role="status" aria-live="polite">
+          <span className={styles.spinner} aria-hidden="true" />
           <span className={styles.pendingLabel}>
             {pendingOperation === 'deleting'
               ? 'Deleting...'
@@ -107,12 +142,30 @@ const TaskCard = memo(function TaskCard({
       <div className={styles.taskCardHeader}>
         <div className={styles.taskTitleRow}>
           {task.priority && (
-            <span
-              className={`${styles.priorityDot} ${priorityClass(task.priority)}`}
-              title={`${task.priority} priority`}
-            />
+            <>
+              <span
+                className={`${styles.priorityDot} ${priorityClass(task.priority)}`}
+                title={`${task.priority} priority`}
+                aria-hidden="true"
+              />
+              <span className="visually-hidden">{task.priority} priority</span>
+            </>
           )}
-          <div className={styles.taskTitle}>{task.title}</div>
+          {onOpen ? (
+            <button
+              type="button"
+              className={styles.taskTitleBtn}
+              data-interactive
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(task.id);
+              }}
+            >
+              {task.title}
+            </button>
+          ) : (
+            <div className={styles.taskTitle}>{task.title}</div>
+          )}
         </div>
 
         <div className={styles.headerRight}>
@@ -126,18 +179,49 @@ const TaskCard = memo(function TaskCard({
             <div
               className={styles.taskMenu}
               data-interactive
-              onClick={(e) => {
-                e.stopPropagation();
-                onDropdownToggle?.(task.id);
+              onKeyDown={(e) => {
+                if (!openDropdown) return;
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  onDropdownToggle?.(task.id);
+                  menuBtnRef.current?.focus();
+                  return;
+                }
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  const items = Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') || []);
+                  if (!items.length) return;
+                  const idx = items.indexOf(document.activeElement);
+                  const nextIdx =
+                    e.key === 'ArrowDown'
+                      ? (idx + 1) % items.length
+                      : (idx - 1 + items.length) % items.length;
+                  items[nextIdx]?.focus();
+                }
               }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M12 13a1 1 0 100-2 1 1 0 000 2zM19 13a1 1 0 100-2 1 1 0 000 2zM5 13a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"/>
-              </svg>
+              <button
+                ref={menuBtnRef}
+                type="button"
+                className={styles.taskMenuBtn}
+                aria-label={`Task actions for ${task.title}`}
+                aria-haspopup="menu"
+                aria-expanded={openDropdown}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDropdownToggle?.(task.id);
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 13a1 1 0 100-2 1 1 0 000 2zM19 13a1 1 0 100-2 1 1 0 000 2zM5 13a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"/>
+                </svg>
+              </button>
               {openDropdown && (
-                <div className={styles.dropdownMenu}>
+                <div ref={menuRef} className={styles.dropdownMenu} role="menu">
                   {onViewDetails && (
                     <button
+                      type="button"
+                      role="menuitem"
                       onClick={(e) => {
                         e.stopPropagation();
                         onViewDetails(task.id);
@@ -147,6 +231,8 @@ const TaskCard = memo(function TaskCard({
                     </button>
                   )}
                   <button
+                    type="button"
+                    role="menuitem"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEdit?.(task.id);
@@ -155,19 +241,44 @@ const TaskCard = memo(function TaskCard({
                     Edit
                   </button>
                   <button
+                    type="button"
+                    role="menuitem"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onDelete?.(task.id);
+                      if (typeof window === 'undefined' || window.confirm(`Delete "${task.title}"?`)) {
+                        onDelete?.(task.id);
+                      }
                     }}
                   >
                     Delete
                   </button>
+                  {onMoveStatus && (
+                    <div className={styles.moveToProject}>
+                      <span>Move to column:</span>
+                      {STATUS_ORDER.filter((status) => status !== task.status).map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          role="menuitem"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDropdownToggle?.(task.id);
+                            onMoveStatus(task.id, status);
+                          }}
+                        >
+                          {STATUS_LABELS[status]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {onMoveToProject && projects.length > 0 && (
                     <div className={styles.moveToProject}>
                       <span>Move to project:</span>
                       {projects.map((project) => (
                         <button
                           key={project.id}
+                          type="button"
+                          role="menuitem"
                           onClick={(e) => {
                             e.stopPropagation();
                             onMoveToProject(task.id, project.id);
@@ -245,16 +356,16 @@ const TaskCard = memo(function TaskCard({
 
         <div className={styles.taskMeta}>
           {task.comments && task.comments.length > 0 && (
-            <div className={styles.metaItem}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <div className={styles.metaItem} aria-label={`${task.comments.length} comments`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" fill="currentColor"/>
               </svg>
               {task.comments.length}
             </div>
           )}
           {task.attachments && task.attachments.length > 0 && (
-            <div className={styles.metaItem}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <div className={styles.metaItem} aria-label={`${task.attachments.length} attachments`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" fill="currentColor"/>
                 <path d="M14 2v6h6" fill="currentColor"/>
               </svg>
@@ -263,7 +374,7 @@ const TaskCard = memo(function TaskCard({
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 });
 

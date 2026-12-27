@@ -1,203 +1,124 @@
 /**
- * Service Worker for offline support and caching
+ * Service Worker for static asset caching and navigation fallback.
+ * Authenticated API traffic stays out of SW caches to avoid serving stale or cross-user data.
  */
 
-const CACHE_NAME = 'taskero-v1';
-const RUNTIME_CACHE = 'taskero-runtime-v1';
-const STATIC_CACHE = 'taskero-static-v1';
+const RUNTIME_CACHE = 'taskero-runtime-v2';
+const STATIC_CACHE = 'taskero-static-v2';
+const MAX_RUNTIME_ENTRIES = 40;
 
-// Assets to cache on install
-const STATIC_ASSETS = [
-  '/',
-  '/auth/signin',
-  '/auth/signup',
-  '/dashboard',
-  '/offline',
-];
+const STATIC_ASSETS = ['/', '/auth/signin', '/auth/signup'];
 
-// Install event - cache static assets
 self.addEventListener('install', (event) => {
-  console.log('[Service Worker] Installing...');
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
-      console.log('[Service Worker] Caching static assets');
-      return cache.addAll(STATIC_ASSETS);
-    })
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => undefined)
   );
   self.skipWaiting();
 });
 
-// Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
-  console.log('[Service Worker] Activating...');
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
         cacheNames
-          .filter((cacheName) => {
-            return (
-              cacheName.startsWith('taskero-') &&
-              cacheName !== STATIC_CACHE &&
-              cacheName !== RUNTIME_CACHE
-            );
-          })
-          .map((cacheName) => {
-            console.log('[Service Worker] Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          })
-      );
-    })
+          .filter((name) => name.startsWith('taskero-') && name !== STATIC_CACHE && name !== RUNTIME_CACHE)
+          .map((name) => caches.delete(name))
+      )
+    )
   );
   return self.clients.claim();
 });
 
-// Fetch event - serve from cache, fallback to network
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests
-  if (request.method !== 'GET') {
+  if (request.method !== 'GET' || url.origin !== location.origin) {
     return;
   }
 
-  // Skip cross-origin requests
-  if (url.origin !== location.origin) {
+  // Never cache authenticated API endpoints in the Service Worker.
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 
-  // Handle API requests with network-first strategy
-  if (url.pathname.startsWith('/api/') || url.pathname.includes('localhost:8000')) {
-    event.respondWith(networkFirstStrategy(request));
-    return;
-  }
-
-  // Handle static assets with cache-first strategy
+  // CacheFirst for immutable Next.js build assets and static media/fonts.
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/static/') ||
-    url.pathname.match(/\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot)$/)
+    /\.(js|css|png|jpg|jpeg|webp|avif|gif|svg|ico|woff2?)$/.test(url.pathname)
   ) {
     event.respondWith(cacheFirstStrategy(request));
     return;
   }
 
-  // Handle pages with stale-while-revalidate strategy
-  event.respondWith(staleWhileRevalidateStrategy(request));
+  // NetworkFirst for HTML navigations so users get fresh documents when online.
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirstNavigation(request));
+  }
 });
 
-// Network-first strategy for API requests
-async function networkFirstStrategy(request) {
-  try {
-    const networkResponse = await fetch(request);
-
-    // Cache successful responses
-    if (networkResponse.ok) {
-      const cache = await caches.open(RUNTIME_CACHE);
-      cache.put(request, networkResponse.clone());
-    }
-
-    return networkResponse;
-  } catch (error) {
-    // Try to serve from cache
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse) {
-      return cachedResponse;
-    }
-
-    // Return offline response for API requests
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: 'You are offline. Please check your connection.',
-        offline: true,
-      }),
-      {
-        status: 503,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
+async function trimCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxEntries) {
+    await Promise.all(keys.slice(0, keys.length - maxEntries).map((key) => cache.delete(key)));
   }
 }
 
-// Cache-first strategy for static assets
 async function cacheFirstStrategy(request) {
-  const cachedResponse = await caches.match(request);
-  if (cachedResponse) {
-    return cachedResponse;
-  }
+  const cached = await caches.match(request);
+  if (cached) return cached;
 
   try {
-    const networkResponse = await fetch(request);
-    if (networkResponse.ok) {
+    const response = await fetch(request);
+    if (response.ok) {
       const cache = await caches.open(STATIC_CACHE);
-      cache.put(request, networkResponse.clone());
+      cache.put(request, response.clone());
     }
-    return networkResponse;
-  } catch (error) {
-    // Return a placeholder for missing assets
+    return response;
+  } catch {
     return new Response('Asset not available offline', {
-      status: 404,
+      status: 503,
       headers: { 'Content-Type': 'text/plain' },
     });
   }
 }
 
-// Stale-while-revalidate strategy for pages
-async function staleWhileRevalidateStrategy(request) {
-  const cache = await caches.open(RUNTIME_CACHE);
-  const cachedResponse = await caches.match(request);
-
-  // Fetch from network in the background
-  const fetchPromise = fetch(request).then((networkResponse) => {
-    if (networkResponse.ok) {
-      cache.put(request, networkResponse.clone());
+async function networkFirstNavigation(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(RUNTIME_CACHE);
+      cache.put(request, response.clone());
+      trimCache(RUNTIME_CACHE, MAX_RUNTIME_ENTRIES);
     }
-    return networkResponse;
-  }).catch(() => {
-    // Network failed, ignore
-  });
-
-  // Return cached version immediately, or wait for network
-  return cachedResponse || fetchPromise || new Response('Page not available offline', {
-    status: 503,
-    headers: { 'Content-Type': 'text/html' },
-  });
-}
-
-// Background sync for offline actions
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-tasks') {
-    event.waitUntil(syncTasks());
+    return response;
+  } catch {
+    const cached = await caches.match(request);
+    return (
+      cached ||
+      new Response('You appear to be offline. Reconnect and refresh to continue.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      })
+    );
   }
-});
-
-async function syncTasks() {
-  // This would sync pending tasks when back online
-  console.log('[Service Worker] Syncing tasks...');
-  // Implementation would depend on your offline queue system
 }
 
-// Push notifications support
 self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};
-  const title = data.title || 'Taskero Notification';
-  const options = {
-    body: data.body || 'You have a new notification',
-    icon: '/icon-192x192.png',
-    badge: '/badge-72x72.png',
-    data: data.url || '/dashboard',
-  };
-
   event.waitUntil(
-    self.registration.showNotification(title, options)
+    self.registration.showNotification(data.title || 'Taskero Notification', {
+      body: data.body || 'You have a new notification',
+      icon: '/icon-192x192.png',
+      badge: '/badge-72x72.png',
+      data: data.url || '/dashboard',
+    })
   );
 });
 
-// Notification click handler
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(
-    clients.openWindow(event.notification.data || '/dashboard')
-  );
+  event.waitUntil(clients.openWindow(event.notification.data || '/dashboard'));
 });

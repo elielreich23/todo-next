@@ -1,12 +1,16 @@
 .taskCard {
-  background: white;
-  border: 1px solid #e9ecef;
+  background: var(--dash-surface-elevated, #ffffff);
+  color: var(--dash-text, #2c3e50);
+  border: 1px solid var(--dash-border, #e9ecef);
   border-radius: 10px;
   padding: 16px;
   margin-bottom: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
   position: relative;
+  touch-action: pan-y;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
 }
 
 .taskCard:hover {
@@ -79,11 +83,21 @@
 .priorityMedium { background: #f59e0b; }
 .priorityLow { background: #3b82f6; }
 
-.taskTitle {
+.taskTitle,
+.taskTitleBtn {
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--dash-text, #2c3e50);
   font-size: 14px;
   line-height: 1.4;
+}
+
+.taskTitleBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .headerRight {
@@ -103,24 +117,43 @@
   white-space: nowrap;
 }
 
-.statusTodo { background: #fee2e2; color: #dc2626; }
-.statusInProgress { background: #fef3c7; color: #d97706; }
-.statusDone { background: #d1fae5; color: #059669; }
+/* WCAG AA (>=4.5:1) badge text contrast */
+.statusTodo { background: #fee2e2; color: #b91c1c; }
+.statusInProgress { background: #fef3c7; color: #92400e; }
+.statusDone { background: #d1fae5; color: #065f46; }
 
 .taskMenu {
   position: relative;
-  cursor: pointer;
+}
+
+.taskMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
   padding: 4px;
+  background: transparent;
+  border: none;
   border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
-.taskMenu:hover {
-  background-color: #f8f9fa;
+.taskMenuBtn:hover {
+  background-color: var(--dash-surface-hover, #f8f9fa);
+}
+
+@media (pointer: coarse) {
+  .taskMenuBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .taskMenu svg {
-  color: #6c757d;
+  color: var(--dash-text-muted, #6c757d);
   display: block;
 }
 
@@ -128,8 +161,8 @@
   position: absolute;
   top: 100%;
   right: 0;
-  background: white;
-  border: 1px solid #e9ecef;
+  background: var(--dash-surface-elevated, white);
+  border: 1px solid var(--dash-border, #e9ecef);
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   min-width: 160px;
@@ -145,17 +178,17 @@
   background: none;
   text-align: left;
   font-size: 13px;
-  color: #495057;
+  color: var(--dash-text-secondary, #495057);
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
 .dropdownMenu button:hover {
-  background-color: #f8f9fa;
+  background-color: var(--dash-surface-hover, #f8f9fa);
 }
 
 .moveToProject {
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--dash-border, #e9ecef);
   padding-top: 8px;
   margin-top: 8px;
 }
@@ -164,7 +197,7 @@
   display: block;
   padding: 8px 16px;
   font-size: 12px;
-  color: #6c757d;
+  color: var(--dash-text-muted, #6c757d);
   font-weight: 500;
 }
 
@@ -175,7 +208,7 @@
 
 .taskProject {
   font-size: 12px;
-  color: #6c757d;
+  color: var(--dash-text-muted, #6c757d);
   margin-bottom: 10px;
   font-weight: 500;
 }
@@ -249,7 +282,7 @@
   white-space: nowrap;
 }
 
-.dueNormal { background: #f3f4f6; color: #4b5563; }
+.dueNormal { background: var(--dash-surface-muted, #f3f4f6); color: var(--dash-text-secondary, #4b5563); }
 .dueSoon { background: #fef3c7; color: #b45309; }
 .dueToday { background: #ffedd5; color: #c2410c; }
 .dueOverdue { background: #fee2e2; color: #b91c1c; }
@@ -304,44 +337,19 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #6c757d;
+  color: var(--dash-text-muted, #6c757d);
   font-weight: 500;
 }
 
 .metaItem svg {
-  color: #9ca3af;
+  color: var(--dash-text-muted, #9ca3af);
 }
 
-@media (prefers-color-scheme: dark) {
-  .taskCard {
-    background: #2d3748;
-    border-color: #4a5568;
-    color: #e2e8f0;
-  }
+:global(.dashboard.dark-mode) .pendingOverlay {
+  background: rgba(15, 20, 28, 0.78);
+}
 
-  .taskTitle {
-    color: #e2e8f0;
-  }
-
-  .taskMenu:hover {
-    background-color: #4a5568;
-  }
-
-  .dropdownMenu {
-    background: #2d3748;
-    border-color: #4a5568;
-  }
-
-  .dropdownMenu button {
-    color: #e2e8f0;
-  }
-
-  .dropdownMenu button:hover {
-    background-color: #4a5568;
-  }
-
-  .dueNormal {
-    background: #4a5568;
-    color: #e2e8f0;
-  }
+:global(.dashboard.dark-mode) .assigneeAvatar,
+:global(.dashboard.dark-mode) .assigneeOverflow {
+  border-color: var(--dash-surface-elevated, #0f141c);
 }

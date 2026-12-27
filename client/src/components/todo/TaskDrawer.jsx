@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useUser } from '../../contexts/UserContext';
 import { formatFileSize } from '../../utils/formatters';
+import { useSwipe } from '../../hooks/useTouchGestures';
 import styles from './TaskDrawer.module.scss';
 
 const TABS = [
@@ -64,6 +65,10 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
   const { user } = useUser();
   const [activeTab, setActiveTab] = useState('details');
   const [newComment, setNewComment] = useState('');
+  const drawerRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const tabRefs = useRef({});
+  const closeSwipe = useSwipe({ onSwipeRight: onClose });
 
   const task = tasks.find((t) => t.id === taskId);
   const isPending = taskId ? isTaskPending(taskId) : false;
@@ -72,6 +77,41 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
   useEffect(() => {
     if (isOpen) setActiveTab('details');
   }, [isOpen, taskId]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    previousFocusRef.current = document.activeElement;
+    drawerRef.current?.focus();
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose?.();
+        return;
+      }
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusable = Array.from(
+          drawerRef.current.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === drawerRef.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus?.();
+    };
+  }, [isOpen, onClose]);
 
   const dueState = useMemo(
     () => (task?.dueDate ? getDueDateState(task.dueDate, task.status) : 'normal'),
@@ -87,7 +127,7 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
       items.push({
         id: 'status',
         text: `Status set to ${task.status.replace('-', ' ')}`,
-        date: new Date(),
+        date: task.updatedAt ? new Date(task.updatedAt) : null,
         type: 'status',
       });
     }
@@ -119,7 +159,7 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
       });
     });
 
-    return items.sort((a, b) => b.date - a.date);
+    return items.sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
   }, [task, dueState]);
 
   if (!isOpen || !task) return null;
@@ -140,10 +180,19 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
 
   return (
     <div className={styles.taskDrawerOverlay} onClick={onClose}>
-      <aside className={styles.taskDrawer} onClick={(e) => e.stopPropagation()} aria-label="Task details">
+      <aside
+        ref={drawerRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-drawer-title"
+        className={styles.taskDrawer}
+        onClick={(e) => e.stopPropagation()}
+        {...closeSwipe}
+      >
         <div className={styles.drawerHeader}>
           <div className={styles.drawerTitleBlock}>
-            <h2 className={styles.drawerTitle}>{task.title}</h2>
+            <h2 id="task-drawer-title" className={styles.drawerTitle}>{task.title}</h2>
             <div className={styles.drawerMeta}>
               <span className={`${styles.statusBadge} ${statusClass(task.status)}`}>
                 {task.status?.replace('-', ' ')}
@@ -170,13 +219,31 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
           </div>
         </div>
 
-        <nav className={styles.tabBar} role="tablist">
+        <div
+          className={styles.tabBar}
+          role="tablist"
+          aria-label="Task details sections"
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            e.preventDefault();
+            const idx = TABS.findIndex((t) => t.key === activeTab);
+            const next = TABS[(idx + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+            setActiveTab(next.key);
+            tabRefs.current[next.key]?.focus();
+          }}
+        >
           {TABS.map((tab) => (
             <button
               key={tab.key}
+              ref={(el) => {
+                tabRefs.current[tab.key] = el;
+              }}
+              id={`task-tab-${tab.key}`}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.key}
+              aria-controls={`task-panel-${tab.key}`}
+              tabIndex={activeTab === tab.key ? 0 : -1}
               className={`${styles.tab} ${activeTab === tab.key ? styles.tabActive : ''}`}
               onClick={() => setActiveTab(tab.key)}
             >
@@ -185,9 +252,14 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
               {tab.key === 'files' && task.attachments?.length > 0 && ` (${task.attachments.length})`}
             </button>
           ))}
-        </nav>
+        </div>
 
-        <div className={styles.drawerBody}>
+        <div
+          id={`task-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`task-tab-${activeTab}`}
+          className={styles.drawerBody}
+        >
           {activeTab === 'details' && (
             <>
               {task.description && (
@@ -290,6 +362,7 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
                       <button
                         type="button"
                         className={styles.removeBtn}
+                        aria-label={`Remove comment by ${comment.author}`}
                         onClick={() => handleRemoveComment(comment.id)}
                       >
                         Remove
@@ -304,6 +377,7 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
               <div className={styles.commentInputGroup}>
                 <textarea
                   className={styles.commentTextarea}
+                  aria-label="Add a comment"
                   placeholder="Add a comment..."
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
@@ -335,6 +409,7 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
                       <button
                         type="button"
                         className={styles.removeBtn}
+                        aria-label={`Remove attachment ${attachment.name}`}
                         onClick={() => handleRemoveAttachment(attachment.id)}
                       >
                         Remove
@@ -359,14 +434,16 @@ export default function TaskDrawer({ taskId, isOpen, onClose, onEdit }) {
                       </span>
                       <div>
                         <div className={styles.activityText}>{item.text}</div>
-                        <div className={styles.activityMeta}>
-                          {item.date.toLocaleDateString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </div>
+                        {item.date && (
+                          <div className={styles.activityMeta}>
+                            {item.date.toLocaleDateString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

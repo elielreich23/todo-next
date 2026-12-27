@@ -37,7 +37,7 @@ export function Skeleton({
     <div
       className={`${styles.skeleton} ${styles[variant]} ${styles[animation]} ${className}`}
       style={style}
-      aria-label="Loading..."
+      aria-hidden="true"
     />
   );
 }
@@ -67,7 +67,7 @@ export function TaskCardSkeleton() {
  */
 export function ProjectListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className={styles.projectListSkeleton}>
+    <div className={styles.projectListSkeleton} role="status" aria-label="Loading projects">
       {Array.from({ length: count }).map((_, index) => (
         <div key={index} className={styles.projectItemSkeleton}>
           <Skeleton width="40px" height="40px" variant="circular" />
@@ -105,7 +105,7 @@ export function UserListSkeleton({ count = 5 }: { count?: number }) {
  */
 export function DashboardSkeleton() {
   return (
-    <div className={styles.dashboardSkeleton}>
+    <div className={styles.dashboardSkeleton} role="status" aria-label="Loading dashboard">
       <div className={styles.dashboardHeader}>
         <Skeleton width="200px" height="32px" variant="text" />
         <Skeleton width="120px" height="40px" variant="rectangular" />

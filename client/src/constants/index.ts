@@ -46,6 +46,10 @@ export const API_ENDPOINTS = {
     LIST: '/api/uploads/',
     DETAIL: (id: number) => `/api/uploads/${id}/`,
   },
+  SEARCH: {
+    ALL: '/api/search/',
+    SUGGESTIONS: '/api/search/suggestions/',
+  },
   TEAM: {
     OVERVIEW: '/api/auth/team/',
     INVITE: '/api/auth/team/invitations/',

@@ -17,6 +17,9 @@ urlpatterns = [
     path("tasks/<int:task_id>/attachments/<int:attachment_id>/", views.task_attachment_detail, name="task_attachment_detail"),
     # Statistics URLs
     path("statistics/", views.statistics_overview, name="statistics_overview"),
+    # Search URLs
+    path("search/", views.search_all, name="search_all"),
+    path("search/suggestions/", views.search_suggestions, name="search_suggestions"),
     # Standalone upload URLs
     path("uploads/", views.upload_list_create, name="upload_list_create"),
     path("uploads/<int:upload_id>/", views.upload_detail, name="upload_detail"),

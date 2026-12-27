@@ -13,7 +13,8 @@
 
 .dashboardPage {
   padding: 2rem;
-  background: #f8f9fa;
+  background: var(--dash-bg, #f8f9fa);
+  color: var(--dash-text, #111827);
   min-height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
@@ -25,19 +26,19 @@
   align-items: flex-start;
   margin-bottom: 2rem;
   padding-bottom: 1.5rem;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--dash-border, #e9ecef);
 
   .headerLeft {
     h1 {
-      font-size: 1.25rem;
+      font-size: 1.75rem;
       font-weight: 700;
-      color: #111111; /* make black/per spec */
+      color: var(--dash-text, #111111);
       margin: 0 0 0.25rem 0;
     }
 
     p {
-      color: #6c757d;
-      font-size: 1.1rem;
+      color: var(--dash-text-muted, #6c757d);
+      font-size: 0.95rem;
       margin: 0;
     }
   }
@@ -298,8 +299,8 @@
 }
 
 .boardColumn {
-  background: #ffffff;
-  border: 1px solid #e9ecef;
+  background: var(--dash-surface, #ffffff);
+  border: 1px solid var(--dash-border, #e9ecef);
   border-radius: 12px;
   padding: 12px;
   min-height: 360px;
@@ -313,7 +314,7 @@
 
   /* Subtle hover effect only */
   &:hover {
-    border-color: #d1d5db;
+    border-color: var(--dash-border-strong, #d1d5db);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
 }
@@ -324,15 +325,37 @@
   align-items: center;
   padding: 6px 4px 10px 4px;
 
+  .titleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .title {
     font-weight: 600;
-    color: #2c3e50;
+    font-size: 1rem;
+    margin: 0;
+    color: var(--dash-text, #2c3e50);
+  }
+
+  .columnCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--dash-surface-muted, #f3f4f6);
+    color: var(--dash-text-secondary, #4b5563);
   }
 
   .addTaskBtn {
     background: none;
-    border: 1px dashed #cbd5e0;
-    color: #6c757d;
+    border: 1px dashed var(--dash-border-strong, #cbd5e0);
+    color: var(--dash-text-muted, #6c757d);
     padding: 6px 10px;
     border-radius: 8px;
     cursor: pointer;
@@ -340,9 +363,9 @@
     transition: all 0.2s ease;
 
     &:hover {
-      border-color: #007bff;
-      color: #007bff;
-      background: #f8f9ff;
+      border-color: var(--dash-accent, #007bff);
+      color: var(--dash-accent, #007bff);
+      background: var(--dash-surface-elevated, #f8f9ff);
     }
   }
 }
@@ -395,7 +418,6 @@
   flex-shrink: 0;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
 
   &:active {
     cursor: grabbing;
@@ -638,105 +660,7 @@
   }
 }
 
-/* Dark mode overrides - these will be applied when the parent has dark-mode class */
-.dashboardPage.darkMode {
-  background: #1a1f27;
-  color: #e5e7eb;
-}
-
-.header.darkMode {
-  border-bottom-color: #2a2f36;
-
-  .headerLeft {
-    h1 { color: #e5e7eb; }
-    p { color: #9aa4b2; }
-  }
-}
-
-.boardColumn.darkMode {
-  background: #141922;
-  border-color: #2a2f36;
-}
-
-.columnHeader.darkMode {
-  .title { color: #e5e7eb; }
-
-  .addTaskBtn {
-    border-color: #3b4250;
-    color: #9aa4b2;
-
-    &:hover {
-      border-color: #60a5fa;
-      color: #60a5fa;
-      background: #0f141c;
-    }
-  }
-}
-
-.taskCard.darkMode {
-  background: #0f141c;
-  border-color: #2a2f36;
-
-  .taskCardHeader {
-    .taskTitle { color: #e5e7eb; }
-
-    .taskMenu {
-      &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
-      }
-
-      .dropdownMenu {
-        background: #1f2937;
-        border-color: #374151;
-
-        button {
-          color: #e5e7eb;
-
-          &:hover {
-            background-color: #374151;
-          }
-        }
-
-        .moveToProject {
-          border-top-color: #374151;
-
-          span {
-            color: #9ca3af;
-          }
-        }
-      }
-    }
-  }
-
-  .taskProject { color: #9ca3af; }
-
-  .taskProgress {
-    span { color: #9ca3af; }
-
-    .progressBar {
-      background-color: #374151;
-    }
-
-    .progressText { color: #9ca3af; }
-  }
-
-  .taskFooter {
-    .taskDate {
-      background: #374151;
-      color: #9ca3af;
-    }
-
-    .taskMeta {
-      .metaItem {
-        color: #9ca3af;
-
-        svg {
-          color: #6b7280;
-        }
-      }
-    }
-  }
-}
+/* Dark mode uses CSS custom properties from :global(.dashboard.dark-mode) */
 
 /* Task Details Modal Dark Mode */
 .taskDetailsModal.darkMode {
@@ -1555,5 +1479,92 @@
     &:hover {
       background: #0056b3;
     }
+  }
+}
+
+.pullIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--dash-text-muted, #4b5563);
+  transition: height 0.15s ease;
+  overflow: hidden;
+}
+
+.quickAddForm {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.quickAddInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--dash-border-strong, #d1d5db);
+  border-radius: 8px;
+  background: var(--dash-surface-elevated, #ffffff);
+  color: var(--dash-text, #111827);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.quickAddBtn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--dash-accent, #007bff);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.emptyColumn {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--dash-text-muted, #6b7280);
+  border: 1px dashed var(--dash-border, #e5e7eb);
+  border-radius: 8px;
+}
+
+.emptyProjectCard {
+  background: var(--dash-surface, #ffffff);
+  border: 1px solid var(--dash-border, #e9ecef);
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 520px;
+}
+
+.emptyProjectList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.emptyProjectBtn {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--dash-border-strong, #d1d5db);
+  border-radius: 8px;
+  background: var(--dash-surface-elevated, #ffffff);
+  color: var(--dash-text, #111827);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--dash-accent, #007bff);
   }
 }

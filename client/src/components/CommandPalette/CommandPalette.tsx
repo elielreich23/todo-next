@@ -20,6 +20,7 @@ function isSafeInternalPath(path: string): boolean {
 
 const DEFAULT_ITEMS: CommandItem[] = [
   { id: 'dashboard', label: 'Dashboard', href: '/dashboard', keywords: ['home', 'main'] },
+  { id: 'search', label: 'Search all content', subtitle: 'Full-text search with filters & saved views', href: '/dashboard/search', keywords: ['find', 'filter', 'query'] },
   { id: 'profile', label: 'Profile', href: '/dashboard/profile', keywords: ['user', 'account'] },
   { id: 'calendar', label: 'Calendar', href: '/dashboard/calendar', keywords: ['schedule', 'dates'] },
   { id: 'statistics', label: 'Statistics', href: '/dashboard/statistics', keywords: ['stats', 'analytics'] },

@@ -10,6 +10,17 @@ const SIGNIN_PATH = '/auth/signin';
 const HTTP_STATUS_UNAUTHORIZED = 401;
 const HTTP_STATUS_TOO_MANY_REQUESTS = 429;
 const HTTP_STATUS_NO_CONTENT = 204;
+const MAX_RATE_LIMIT_RETRIES = 2;
+const BASE_BACKOFF_MS = 500;
+
+const getBackoffDelayMs = (response: Response, attempt: number): number => {
+  const retryAfter = response.headers?.get?.('Retry-After');
+  const parsedSeconds = retryAfter ? Number(retryAfter) : NaN;
+  if (Number.isFinite(parsedSeconds) && parsedSeconds > 0) {
+    return Math.min(parsedSeconds * 1000, 5000);
+  }
+  return BASE_BACKOFF_MS * Math.pow(2, attempt);
+};
 
 // -------------------- STATE --------------------
 
@@ -286,22 +297,37 @@ export async function api<T>(path: string, init?: RequestInit, useCache: boolean
   // This prevents premature redirects during token refresh
 
   let res: Response;
-  try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
-      headers: {
-        ...getAuthHeaders(init?.body),
-        ...(init?.headers || {}),
-      },
-      cache: 'no-store',
-    });
-  } catch (error) {
-    // Network error (CORS, connection refused, etc.)
-    console.error('Network error:', error);
-    if (error instanceof TypeError && error.message.includes('fetch')) {
-      throw new Error(`Failed to connect to server. Please ensure the backend is running at ${API_BASE_URL}`);
+  let attempt = 0;
+  while (true) {
+    try {
+      res = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        headers: {
+          ...getAuthHeaders(init?.body),
+          ...(init?.headers || {}),
+        },
+        cache: 'no-store',
+      });
+    } catch (error) {
+      // Network error (CORS, connection refused, etc.)
+      console.error('Network error:', error);
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error(`Failed to connect to server. Please ensure the backend is running at ${API_BASE_URL}`);
+      }
+      throw error;
     }
-    throw error;
+
+    if (
+      res.status === HTTP_STATUS_TOO_MANY_REQUESTS &&
+      isGetRequest &&
+      attempt < MAX_RATE_LIMIT_RETRIES
+    ) {
+      const delayMs = getBackoffDelayMs(res, attempt);
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+    break;
   }
 
   if (!res.ok) {

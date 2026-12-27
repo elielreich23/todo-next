@@ -30,6 +30,7 @@ from .notifications import (
     notify_task_assignees,
 )
 from .pagination import AttachmentPagination, CommentPagination, ProjectPagination, TaskPagination
+from .search import get_search_suggestions, run_global_search
 from .serializers import (
     CalendarEventSerializer,
     ProjectCreateUpdateSerializer,
@@ -725,3 +726,19 @@ def calendar_event_detail(request, event_id):
 
     event.delete()
     return Response({"success": True, "message": "Calendar event deleted successfully"})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def search_all(request):
+    """Full-text and filtered search across tasks, projects, and comments."""
+    payload = run_global_search(request.user, request.query_params)
+    return Response({"success": True, **payload})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def search_suggestions(request):
+    """Autocomplete suggestions for tasks, projects, tags, and search operators."""
+    suggestions = get_search_suggestions(request.user, request.query_params.get("q", ""))
+    return Response({"success": True, "suggestions": suggestions})

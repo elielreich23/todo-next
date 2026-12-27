@@ -14,6 +14,7 @@ import { API_BASE_URL } from "../constants";
 import { useUser } from "./UserContext";
 import { CUSTOM_EVENTS } from "../constants";
 import { getAccessToken } from "../utils/storage";
+import { apiCache, generateCacheKey } from "../utils/cache";
 
 // -------------------- TYPES --------------------
 
@@ -103,6 +104,7 @@ type ProjectsContextType = {
   ) => void;
   deleteTaskComment: (taskId: number, commentId: string) => void;
   refreshTaskDetails: (taskId: number) => Promise<Task | null>;
+  refreshData: () => Promise<void>;
 };
 
 // -------------------- CONTEXT --------------------
@@ -504,6 +506,46 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const selectProject = useCallback((id: number | null) => {
     setSelectedProjectId(id);
   }, []);
+
+  const refreshData = useCallback(async () => {
+    if (!user) return;
+    apiCache.delete(generateCacheKey("/api/projects/"));
+    if (selectedProjectId) {
+      apiCache.delete(generateCacheKey(`/api/tasks/?projectId=${selectedProjectId}`));
+    }
+
+    try {
+      const projectsResponse = await api<{ success: boolean; projects: any[] }>(
+        "/api/projects/",
+        undefined,
+        false
+      );
+      let activeProjectId = selectedProjectId;
+      if (projectsResponse?.success) {
+        const normalized = projectsResponse.projects.map(normalizeProject);
+        setProjects(normalized);
+        if (!activeProjectId || !normalized.some((p) => p.id === activeProjectId)) {
+          activeProjectId = normalized[0]?.id ?? null;
+          setSelectedProjectId(activeProjectId);
+        }
+      }
+
+      if (activeProjectId) {
+        const tasksResponse = await api<{ success: boolean; tasks: Task[] }>(
+          `/api/tasks/?projectId=${activeProjectId}`,
+          undefined,
+          false
+        );
+        if (tasksResponse?.success) {
+          setTasks(mapTasksFromApi(tasksResponse.tasks));
+        }
+      } else {
+        setTasks([]);
+      }
+    } catch (error) {
+      console.error("Failed to refresh dashboard data:", error);
+    }
+  }, [user, selectedProjectId]);
 
   /**
    * Creates a project with optimistic update
@@ -1163,6 +1205,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       updateTaskComment,
       deleteTaskComment,
       refreshTaskDetails,
+      refreshData,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [projects, tasks, isLoading, pendingTaskOperations, selectedProjectId]

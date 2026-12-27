@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
 import { TaskCard } from '../../components/todo';
+import { usePullToRefresh } from '../../hooks/useTouchGestures';
 import styles from './dashboard.module.scss';
 
 const CreateTaskModal = dynamic(() => import('../../components/todo').then(mod => ({ default: mod.CreateTaskModal })), {
@@ -32,19 +33,30 @@ function DashboardPageContent() {
     tasks,
     isLoading: projectsLoading,
     selectedProjectId,
+    selectProject,
     createProject,
+    createTask,
     moveTaskStatus,
     updateTask,
     deleteTask,
     isTaskPending,
     getTaskPendingOperation,
+    refreshData,
   } = useProjects();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [isQuickAdding, setIsQuickAdding] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [drawerTaskId, setDrawerTaskId] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
   const dropdownRef = useRef(null);
+  const boardRef = useRef(null);
+
+  const { pullDistance, isRefreshing, isReady } = usePullToRefresh({
+    targetRef: boardRef,
+    onRefresh: refreshData,
+  });
 
   // Close task action menus when focus moves outside the dropdown area.
   useEffect(() => {
@@ -121,6 +133,19 @@ function DashboardPageContent() {
     }
   };
 
+  const handleQuickAdd = async (e) => {
+    e.preventDefault();
+    const trimmed = quickTitle.trim();
+    if (!trimmed || !selectedProjectId || isQuickAdding) return;
+    setIsQuickAdding(true);
+    try {
+      await createTask(selectedProjectId, { title: trimmed, status: 'todo' });
+      setQuickTitle('');
+    } finally {
+      setIsQuickAdding(false);
+    }
+  };
+
   // Only show tasks for the active project; columns below group this list by status.
   const projectTasks = useMemo(() => {
     if (!selectedProjectId) return [];
@@ -146,23 +171,50 @@ function DashboardPageContent() {
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <h1>Dashboard</h1>
-            <p>Select a project to get started</p>
+            <p>{projects.length > 0 ? 'Choose a project to open its board' : 'Create your first project to start tracking tasks'}</p>
           </div>
           <div className={styles.headerRight}>
-            <button className={styles.addProjectBtn} onClick={() => createProject({ name: 'New Project' })}>
-              <svg viewBox="0 0 24 24" fill="none">
+            <button type="button" className={styles.addProjectBtn} onClick={() => createProject({ name: 'New Project' })}>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
               </svg>
               Create Project
             </button>
           </div>
         </div>
+        {projects.length > 0 && (
+          <div className={styles.emptyProjectCard}>
+            <h2>Your projects</h2>
+            <div className={styles.emptyProjectList}>
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={styles.emptyProjectBtn}
+                  onClick={() => selectProject(p.id)}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className={styles.dashboardPage}>
+    <div ref={boardRef} className={styles.dashboardPage}>
+      {(pullDistance > 0 || isRefreshing) && (
+        <div
+          className={styles.pullIndicator}
+          style={{ height: `${Math.max(36, pullDistance)}px` }}
+          role="status"
+          aria-live="polite"
+        >
+          {isRefreshing ? 'Refreshing tasks...' : isReady ? 'Release to refresh' : 'Pull to refresh'}
+        </div>
+      )}
       {/* Board header: current project context and primary create-task action. */}
       <div className={styles.header}>
         <div className={styles.headerLeft}>
@@ -170,8 +222,8 @@ function DashboardPageContent() {
           <p>Manage your tasks and track progress</p>
         </div>
         <div className={styles.headerRight}>
-          <button className={styles.addProjectBtn} onClick={() => setIsCreateOpen(true)}>
-            <svg viewBox="0 0 24 24" fill="none">
+          <button type="button" className={styles.addProjectBtn} onClick={() => setIsCreateOpen(true)}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
             </svg>
             Add Task
@@ -181,7 +233,9 @@ function DashboardPageContent() {
 
       {/* Kanban board: each column accepts dropped task cards and updates task status. */}
       <div className={styles.boardWrapper}>
-        {columns.map((col) => (
+        {columns.map((col) => {
+          const columnTasks = projectTasks.filter((t) => t.status === col.key);
+          return (
           <div
             key={col.key}
             className={styles.boardColumn}
@@ -202,13 +256,33 @@ function DashboardPageContent() {
             }}
           >
             <div className={styles.columnHeader}>
-              <div className={styles.title}>{col.title}</div>
-              {col.key === 'todo' && (
-                <button className={styles.addTaskBtn} onClick={() => setIsCreateOpen(true)}>
-                  + Add Task
-                </button>
-              )}
+              <div className={styles.titleRow}>
+                <h2 className={styles.title}>{col.title}</h2>
+                <span className={styles.columnCount} aria-label={`${columnTasks.length} tasks`}>
+                  {columnTasks.length}
+                </span>
+              </div>
             </div>
+            {col.key === 'todo' && (
+              <form className={styles.quickAddForm} onSubmit={handleQuickAdd}>
+                <input
+                  type="text"
+                  className={styles.quickAddInput}
+                  placeholder="Quick add task..."
+                  aria-label="Quick add task title"
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  disabled={isQuickAdding}
+                />
+                <button
+                  type="submit"
+                  className={styles.quickAddBtn}
+                  disabled={!quickTitle.trim() || isQuickAdding}
+                >
+                  {isQuickAdding ? 'Adding...' : 'Add'}
+                </button>
+              </form>
+            )}
             <div
               className={styles.cards}
               onDragOver={(e) => {
@@ -236,14 +310,12 @@ function DashboardPageContent() {
               data-column={col.key}
             >
               {/* Task cards expose detail, edit, delete, move-project, drag, and pending states. */}
-              {projectTasks
-                .filter((t) => t.status === col.key)
-                .map((t) => (
+              {columnTasks.map((t) => (
                   <TaskCard
                     key={t.id}
                     task={t}
                     projects={projects}
-                    showStatus
+                    showStatus={false}
                     showDropdown
                     openDropdown={openDropdown === t.id}
                     onDropdownToggle={handleDropdownToggle}
@@ -258,6 +330,7 @@ function DashboardPageContent() {
                     }}
                     onDelete={handleDeleteTask}
                     onMoveToProject={handleMoveToProject}
+                    onMoveStatus={handleMoveStatus}
                     draggable
                     isPending={isTaskPending(t.id)}
                     pendingOperation={getTaskPendingOperation(t.id)}
@@ -274,29 +347,38 @@ function DashboardPageContent() {
                     className={styles.kanbanTaskCard}
                   />
                 ))}
+              {columnTasks.length === 0 && (
+                <div className={styles.emptyColumn}>
+                  No tasks in {col.title}. Drop a card here{col.key === 'todo' ? ' or add one above.' : '.'}
+                </div>
+              )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Detail drawer keeps quick task review separate from full edit mode. */}
-      <TaskDrawer
-        taskId={drawerTaskId}
-        isOpen={!!drawerTaskId}
-        onClose={() => setDrawerTaskId(null)}
-        onEdit={(id) => {
-          setDrawerTaskId(null);
-          setEditingTaskId(id);
-        }}
-      />
+      {/* Mount overlays on demand so their dynamic chunks load only when opened. */}
+      {drawerTaskId && (
+        <TaskDrawer
+          taskId={drawerTaskId}
+          isOpen={!!drawerTaskId}
+          onClose={() => setDrawerTaskId(null)}
+          onEdit={(id) => {
+            setDrawerTaskId(null);
+            setEditingTaskId(id);
+          }}
+        />
+      )}
 
-      {/* Create and edit modals own their forms while this page chooses the active project/status. */}
-      <CreateTaskModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        projectId={selectedProjectId}
-        defaultStatus="todo"
-      />
+      {isCreateOpen && (
+        <CreateTaskModal
+          isOpen={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          projectId={selectedProjectId}
+          defaultStatus="todo"
+        />
+      )}
 
       {taskToEdit && (
         <TaskEditModal

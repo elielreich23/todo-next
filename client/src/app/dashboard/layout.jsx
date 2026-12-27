@@ -8,13 +8,21 @@ import DashboardShell from './dashboard';
 import { DashboardSkeleton } from '../../components/SkeletonLoader';
 import PageTransition from '../../components/PageTransition/PageTransition';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts';
-import CommandPalette from '../../components/CommandPalette/CommandPalette';
-import ShortcutHelpModal from '../../components/ShortcutHelpModal/ShortcutHelpModal';
 import { getAccessToken } from '../../utils/storage';
 
 const NotificationBell = dynamic(
   () => import('../../components/NotificationBell/NotificationBell').then((mod) => ({ default: mod.default })),
-  { ssr: false, loading: () => <div className="dashboard-toolbar-placeholder" aria-hidden /> }
+  { ssr: false, loading: () => <div className="dashboard-toolbar-placeholder" aria-hidden="true" /> }
+);
+
+const CommandPalette = dynamic(
+  () => import('../../components/CommandPalette/CommandPalette'),
+  { ssr: false, loading: () => null }
+);
+
+const ShortcutHelpModal = dynamic(
+  () => import('../../components/ShortcutHelpModal/ShortcutHelpModal'),
+  { ssr: false, loading: () => null }
 );
 
 export default function DashboardLayout({ children }) {
@@ -59,11 +67,14 @@ export default function DashboardLayout({ children }) {
 
   return (
     <>
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
       <DashboardShell>
         <div className="dashboard-layout-inner">
           {/* Shared dashboard toolbar for cross-route actions such as notifications. */}
           <div className="dashboard-layout-toolbar">
-            <Suspense fallback={<div className="dashboard-toolbar-placeholder" aria-hidden />}>
+            <Suspense fallback={<div className="dashboard-toolbar-placeholder" aria-hidden="true" />}>
               <NotificationBell />
             </Suspense>
           </div>
@@ -77,9 +88,13 @@ export default function DashboardLayout({ children }) {
           </main>
         </div>
       </DashboardShell>
-      {/* Global keyboard-driven overlays are mounted once to keep shortcut behavior consistent. */}
-      <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
-      <ShortcutHelpModal isOpen={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
+      {/* Mount overlays on demand so their chunks are only fetched when opened. */}
+      {commandPaletteOpen && (
+        <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
+      )}
+      {shortcutHelpOpen && (
+        <ShortcutHelpModal isOpen={shortcutHelpOpen} onClose={() => setShortcutHelpOpen(false)} />
+      )}
     </>
   );
 }
